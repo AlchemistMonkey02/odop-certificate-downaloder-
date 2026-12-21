@@ -87,7 +87,8 @@ async function findCertificate(registration, form) {
   if (!response.ok) throw new Error(`Lookup returned HTTP ${response.status}`);
   const html = await response.text();
   const $ = load(html);
-  const row = $('tr').filter((_, tr) => $(tr).text().includes(registration)).first();
+  const regUpper = registration.trim().toUpperCase();
+  const row = $('tr').filter((_, tr) => $(tr).text().toUpperCase().includes(regUpper)).first();
   let href = row.find('a[href]').first().attr('href');
   if (!href) href = $('a[href*="/ODOP/Certificates/"]').first().attr('href');
   if (!href) {
@@ -181,9 +182,12 @@ function parseWorkbook(workbook) {
       for (let r = 0; r < Math.min(matrix.length, 15); r++) {
         const idx = matrix[r].findIndex(cell => {
           const h = String(cell ?? '').trim();
-          return /odop\s*(certificate|reg|registration|no|number)/i.test(h)
-            || /registration\s*(number|no\.?)/i.test(h)
-            || /certificate\s*(number|no\.?)/i.test(h);
+          return /odop\s*(certificate|reg|registration|app|application|no|number)/i.test(h)
+            || /registration\s*(number|no\.?|id)/i.test(h)
+            || /certificate\s*(number|no\.?|id)/i.test(h)
+            || /application\s*(number|no\.?|id)/i.test(h)
+            || /\b(app|ref|reg|cert)\.?\s*(no\.?|number|id)\b/i.test(h)
+            || /\b(certificate|registration|application)\b/i.test(h);
         });
         if (idx >= 0) {
           headerRowIdx = r;
@@ -191,6 +195,24 @@ function parseWorkbook(workbook) {
           break;
         }
       }
+    }
+
+    // 3. Last-resort fallback: if no pattern or header matched, pick the first non-serial column with data
+    if (certColIdx < 0 && maxCols > 0) {
+      const serialHeader = /^(s\.?\s*no\.?|sr\.?\s*no\.?|sl\.?\s*no\.?|serial|#)$/i;
+      let fallbackCol = -1;
+      for (let c = 0; c < maxCols; c++) {
+        const headerText = String(matrix[0]?.[c] ?? '').trim();
+        if (maxCols > 1 && serialHeader.test(headerText)) continue;
+        const nonEmpty = matrix.slice(1).filter(row => String(row[c] ?? '').trim() !== '').length;
+        if (nonEmpty > 0) {
+          fallbackCol = c;
+          break;
+        }
+      }
+      if (fallbackCol < 0) fallbackCol = 0;
+      certColIdx = fallbackCol;
+      headerRowIdx = matrix.length > 1 ? 0 : -1;
     }
 
     if (certColIdx < 0) continue;
