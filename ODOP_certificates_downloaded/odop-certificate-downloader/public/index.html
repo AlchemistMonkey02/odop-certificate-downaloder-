@@ -313,6 +313,7 @@
           <button type="button" id="selectAllBtn">Select All</button>
           <button type="button" id="deselectAllBtn">Clear</button>
           <button type="button" id="zipFlatBtn">Download All ZIP</button>
+          <button type="button" id="clearPdfsBtn" style="color:#991b1b;border-color:#fecaca;">Clear PDFs</button>
           <button type="button" class="primary" id="downloadBtn">Download Selected</button>
         </div>
       </div>
@@ -814,6 +815,27 @@
     }
 
     $('zipFlatBtn').addEventListener('click', () => downloadZip('flat'));
+    $('clearPdfsBtn').addEventListener('click', async () => {
+      if (state.running) return;
+      const ok = window.confirm('Delete all downloaded PDFs from the server to free up storage? This cannot be undone.');
+      if (!ok) return;
+      try {
+        const res = await fetch('/api/clear-pdfs', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to clear PDFs');
+        state.rows.forEach(r => {
+          r.dlStatus = 'pending';
+          r.filename = null;
+          r.reason = '';
+        });
+        saveSession();
+        render();
+        const kb = Math.round((data.freedBytes || 0) / 1024);
+        log(`Cleared ${data.deletedCount || 0} downloaded PDF(s) from server (${kb} KB freed).`, 'info');
+      } catch (err) {
+        log(`ERROR: ${err.message}`, 'error');
+      }
+    });
     $('downloadBtn').addEventListener('click', startDownload);
     document.querySelectorAll('[data-log-filter]').forEach(btn => {
       btn.addEventListener('click', () => {

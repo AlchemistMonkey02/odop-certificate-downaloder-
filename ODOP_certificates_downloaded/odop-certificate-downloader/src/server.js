@@ -547,6 +547,23 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/clear-pdfs') {
+      const files = await listDownloadedFiles();
+      let freedBytes = 0;
+      for (const f of files) {
+        try {
+          const stat = await fs.stat(path.join(OUT_DIR, f));
+          freedBytes += stat.size;
+        } catch {}
+      }
+      await fs.rm(OUT_DIR, { recursive: true, force: true });
+      await fs.rm(SORTED_DIR, { recursive: true, force: true });
+      await fs.mkdir(OUT_DIR, { recursive: true });
+      await fs.mkdir(SORTED_DIR, { recursive: true });
+      sendJson(res, 200, { ok: true, deletedCount: files.length, freedBytes });
+      return;
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/zip') {
       let sourceDir = SORTED_DIR;
       let zipName = 'odop_certificates_by_district_product.zip';
