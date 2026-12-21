@@ -603,11 +603,25 @@ const server = http.createServer(async (req, res) => {
       }
       const zipPath = path.join(ROOT, zipName);
       await fs.rm(zipPath, { force: true });
-      await execFileAsync('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        `Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${zipPath}' -Force`,
-      ]);
+      if (process.platform === 'win32') {
+        await execFileAsync('powershell.exe', [
+          '-NoProfile',
+          '-Command',
+          `Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${zipPath}' -Force`,
+        ]);
+      } else {
+        try {
+          await execFileAsync('zip', ['-r', '-q', zipPath, '.'], { cwd: sourceDir });
+        } catch {
+          const baseName = zipPath.replace(/\.zip$/i, '');
+          await execFileAsync('python3', [
+            '-c',
+            'import shutil, sys; shutil.make_archive(sys.argv[1], "zip", sys.argv[2])',
+            baseName,
+            sourceDir,
+          ]);
+        }
+      }
       const data = await fs.readFile(zipPath);
       await fs.rm(zipPath, { force: true });
       res.writeHead(200, {
