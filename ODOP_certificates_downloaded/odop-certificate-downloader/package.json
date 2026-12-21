@@ -1,0 +1,19 @@
+{
+  "name": "odop-certificate-batch-downloader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Download ODOP certificates for registration numbers you provide from the Rajasthan SWCS verification page.",
+  "type": "module",
+  "scripts": {
+    "download": "node src/download.js",
+    "ui": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "pdf-parse": "^2.4.5",
+    "xlsx": "^0.18.5"
+  }
+}

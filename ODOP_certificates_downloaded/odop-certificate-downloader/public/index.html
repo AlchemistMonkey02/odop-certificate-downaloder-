@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ODOP Certificate Downloader</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --fail-bg: #fee2e2;
+      --fail-text: #991b1b;
+      --wait-bg: #f1f5f9;
+      --wait-text: #475569;
+      --run-bg: #dbeafe;
+      --run-text: #1e40af;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 24px;
+      text-align: center;
+      background: #f8fafc;
+      transition: border-color 0.15s, background 0.15s;
+      cursor: pointer;
+    }
+    .dropzone.dragover { border-color: var(--primary); background: #eff6ff; }
+    .dropzone p { margin: 6px 0; color: var(--muted); font-size: 0.92rem; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      margin-top: 12px;
+    }
+    button, .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, .btn:hover { background: #f8fafc; }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    input[type="search"], input[type="number"] {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.88rem;
+      color: var(--text);
+      background: #fff;
+    }
+    input[type="number"] { width: 72px; }
+    label.inline { font-size: 0.84rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat .value { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+    .progress-wrap {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.2s ease;
+    }
+    .table-wrap { overflow-x: auto; max-height: 460px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { position: sticky; top: 0; background: #f8fafc; font-weight: 600; color: #334155; z-index: 1; }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge.pending { background: var(--wait-bg); color: var(--wait-text); }
+    .badge.downloading { background: var(--run-bg); color: var(--run-text); }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge.fail { background: var(--fail-bg); color: var(--fail-text); }
+    .error-msg { color: #b91c1c; font-size: 0.85rem; margin-top: 8px; }
+    .source-tag { font-size: 0.85rem; color: var(--muted); }
+    .log-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .log-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+      max-height: 320px;
+      overflow-y: auto;
+      line-height: 1.55;
+    }
+    .log-line { display: flex; gap: 8px; padding: 2px 4px; border-radius: 4px; word-break: break-word; }
+    .log-line:hover { background: rgba(255, 255, 255, 0.05); }
+    .log-time { color: #94a3b8; flex-shrink: 0; }
+    .log-level { font-weight: 700; flex-shrink: 0; width: 46px; }
+    .log-level.ok { color: #4ade80; }
+    .log-level.fail { color: #f87171; }
+    .log-level.error { color: #fb923c; }
+    .log-level.info { color: #60a5fa; }
+    .log-empty { color: #64748b; padding: 8px; font-style: italic; }
+    .hidden { display: none !important; }
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .auth-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
+    }
+    .auth-card h2 { margin: 0 0 6px; font-size: 1.3rem; }
+    .auth-card p { margin: 0 0 18px; color: var(--muted); font-size: 0.88rem; }
+    .auth-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .auth-field label { font-size: 0.82rem; font-weight: 600; color: #334155; }
+    .auth-field input {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.92rem;
+    }
+    .auth-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .auth-tabs button { flex: 1; justify-content: center; }
+    .auth-tabs button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .user-bar { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="auth-overlay hidden" id="authOverlay">
+    <div class="auth-card">
+      <h2>ODOP Certificate Downloader</h2>
+      <p>Sign in to access the batch certificate downloader.</p>
+      <div class="auth-tabs">
+        <button type="button" id="tabLogin" class="active">Login</button>
+        <button type="button" id="tabRegister">Create Account</button>
+      </div>
+      <form id="authForm">
+        <div class="auth-field">
+          <label for="authUsername">Username</label>
+          <input type="text" id="authUsername" autocomplete="username" required minlength="3" />
+        </div>
+        <div class="auth-field">
+          <label for="authPassword">Password</label>
+          <input type="password" id="authPassword" autocomplete="current-password" required minlength="6" />
+        </div>
+        <div id="authError" class="error-msg hidden" style="margin-bottom:10px;"></div>
+        <button type="submit" class="primary" id="authSubmitBtn" style="width:100%; justify-content:center;">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div>
+        <h1>ODOP Certificate Downloader</h1>
+        <p class="subtitle">Upload an Excel sheet (<code>.xlsx</code> / <code>.xls</code> / <code>.csv</code>) with an <strong>ODOP Certificate No.</strong> column to download certificates in batch.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+        <div class="user-bar hidden" id="userBar">
+          <span id="userLabel"></span>
+          <button type="button" id="logoutBtn" style="padding:4px 10px; font-size:0.8rem;">Logout</button>
+        </div>
+        <div class="source-tag" id="sourceTag">No file loaded</div>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="dropzone" id="dropzone">
+        <strong>Drop your Excel file here</strong>
+        <p>or click to choose a file from your computer</p>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+        <div class="actions">
+          <button type="button" id="chooseBtn">Choose Excel File</button>
+          <button type="button" id="clearSheetBtn" class="hidden">Clear Sheet</button>
+        </div>
+      </div>
+      <div id="uploadError" class="error-msg hidden"></div>
+    </div>
+
+    <div class="card hidden" id="workspaceCard">
+      <div class="stats">
+        <div class="stat"><div class="label">Total Rows</div><div class="value" id="statTotal">0</div></div>
+        <div class="stat"><div class="label">Selected</div><div class="value" id="statSelected">0</div></div>
+        <div class="stat"><div class="label">Downloaded</div><div class="value" id="statOk">0</div></div>
+        <div class="stat"><div class="label">Failed</div><div class="value" id="statFail">0</div></div>
+      </div>
+
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+
+      <div class="toolbar">
+        <div class="controls">
+          <input type="search" id="searchInput" placeholder="Filter by cert no., name, district..." />
+          <label class="inline">Concurrency <input type="number" id="concurrencyInput" min="1" max="5" value="1" /></label>
+          <label class="inline">Delay (ms) <input type="number" id="delayInput" min="0" max="5000" step="100" value="1000" /></label>
+          <label class="inline"><input type="checkbox" id="autoZipCheck" checked /> Auto-download ZIP when done</label>
+        </div>
+        <div class="controls">
+          <button type="button" id="selectAllBtn">Select All</button>
+          <button type="button" id="deselectAllBtn">Clear</button>
+          <button type="button" id="zipFlatBtn">Download All ZIP</button>
+          <button type="button" class="primary" id="downloadBtn">Download Selected</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 36px;"><input type="checkbox" id="headerCheck" /></th>
+              <th>#</th>
+              <th>ODOP Certificate No.</th>
+              <th>Name</th>
+              <th>Enterprise</th>
+              <th>District</th>
+              <th>Status</th>
+              <th>PDF</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card hidden" id="logCard">
+      <div class="log-toolbar">
+        <div class="log-filters">
+          <strong style="margin-right:4px;">Activity Log</strong>
+          <button type="button" class="chip active" data-log-filter="all">All (<span id="logCountAll">0</span>)</button>
+          <button type="button" class="chip" data-log-filter="ok">OK (<span id="logCountOk">0</span>)</button>
+          <button type="button" class="chip" data-log-filter="fail">Failed (<span id="logCountFail">0</span>)</button>
+          <button type="button" class="chip" data-log-filter="info">Info (<span id="logCountInfo">0</span>)</button>
+          <button type="button" class="chip" data-log-filter="error">Error (<span id="logCountError">0</span>)</button>
+        </div>
+        <div class="controls">
+          <input type="search" id="logSearchInput" placeholder="Filter logs (e.g. OBJECTION, 3373)..." />
+          <button type="button" id="copyLogsBtn" style="padding:5px 10px;font-size:0.8rem;">Copy</button>
+          <button type="button" id="exportLogsBtn" style="padding:5px 10px;font-size:0.8rem;">Export .txt</button>
+          <button type="button" id="clearLogsBtn" style="padding:5px 10px;font-size:0.8rem;">Clear</button>
+        </div>
+      </div>
+      <div class="log" id="logBox"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      rows: [],
+      selected: new Set(),
+      running: false,
+      logs: [],
+      logFilter: 'all',
+    };
+
+    const $ = id => document.getElementById(id);
+    const dropzone = $('dropzone');
+    const fileInput = $('fileInput');
+    const uploadError = $('uploadError');
+    const workspaceCard = $('workspaceCard');
+    const logCard = $('logCard');
+    const logBox = $('logBox');
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function detectLevel(msg) {
+      if (msg.startsWith('OK ')) return 'ok';
+      if (msg.startsWith('FAIL ')) return 'fail';
+      if (msg.includes('ERROR')) return 'error';
+      return 'info';
+    }
+
+    function renderLogs() {
+      const q = $('logSearchInput').value.trim().toLowerCase();
+      const counts = { all: state.logs.length, ok: 0, fail: 0, info: 0, error: 0 };
+      for (const entry of state.logs) counts[entry.level] = (counts[entry.level] || 0) + 1;
+      $('logCountAll').textContent = counts.all;
+      $('logCountOk').textContent = counts.ok;
+      $('logCountFail').textContent = counts.fail;
+      $('logCountInfo').textContent = counts.info;
+      $('logCountError').textContent = counts.error;
+
+      const visible = state.logs.filter(entry => {
+        if (state.logFilter !== 'all' && entry.level !== state.logFilter) return false;
+        if (q && !entry.message.toLowerCase().includes(q) && !entry.time.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (!visible.length) {
+        logBox.innerHTML = '<div class="log-empty">No matching log entries.</div>';
+        return;
+      }
+      logBox.innerHTML = visible.map(e =>
+        `<div class="log-line"><span class="log-time">[${escapeHtml(e.time)}]</span><span class="log-level ${e.level}">${e.level.toUpperCase()}</span><span>${escapeHtml(e.message)}</span></div>`
+      ).join('');
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function log(msg, level) {
+      logCard.classList.remove('hidden');
+      const time = new Date().toLocaleTimeString();
+      state.logs.push({ time, level: level || detectLevel(msg), message: msg });
+      renderLogs();
+      if (state.rows.length) saveSession();
+    }
+
+    function showError(msg) {
+      uploadError.textContent = msg;
+      uploadError.classList.toggle('hidden', !msg);
+    }
+
+    const SESSION_KEY = 'odop_downloader_session_v1';
+    const SESSION_DURATION_MS = 60 * 60 * 1000; // 60 minutes
+    let sessionTimer = null;
+
+    function saveSession(source, certColumn) {
+      if (!state.rows.length) return;
+      const existing = loadSessionRaw();
+      const expiresAt = existing && existing.expiresAt > Date.now()
+        ? existing.expiresAt
+        : Date.now() + SESSION_DURATION_MS;
+      const payload = {
+        source: source || state.source || 'Uploaded file',
+        certColumn: certColumn || state.certColumn || '',
+        rows: state.rows,
+        selected: Array.from(state.selected),
+        logs: state.logs.slice(-500),
+        expiresAt,
+      };
+      state.source = payload.source;
+      state.certColumn = payload.certColumn;
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(payload)); } catch {}
+      startSessionWatcher(expiresAt);
+    }
+
+    function loadSessionRaw() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function clearSession() {
+      try { localStorage.removeItem(SESSION_KEY); } catch {}
+      if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
+      state.rows = [];
+      state.selected.clear();
+      state.logs = [];
+      workspaceCard.classList.add('hidden');
+      logCard.classList.add('hidden');
+      $('clearSheetBtn').classList.add('hidden');
+      $('sourceTag').textContent = 'No file loaded';
+      fileInput.value = '';
+    }
+
+    function promptExtendSession() {
+      if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
+      const extend = window.confirm('Your 60-minute session has expired.\n\nWould you like to extend your session for another 60 minutes and keep the loaded sheet?');
+      if (extend) {
+        const raw = loadSessionRaw();
+        if (raw) {
+          raw.expiresAt = Date.now() + SESSION_DURATION_MS;
+          try { localStorage.setItem(SESSION_KEY, JSON.stringify(raw)); } catch {}
+          log('Session extended for another 60 minutes.', 'info');
+          startSessionWatcher(raw.expiresAt);
+        }
+      } else {
+        clearSession();
+      }
+    }
+
+    function startSessionWatcher(expiresAt) {
+      if (sessionTimer) clearInterval(sessionTimer);
+      const updateTag = () => {
+        const remaining = expiresAt - Date.now();
+        if (remaining <= 0) {
+          promptExtendSession();
+          return;
+        }
+        const mins = Math.ceil(remaining / 60000);
+        if (state.source) {
+          $('sourceTag').textContent = `${state.source} (${state.rows.length} rows, column: ${state.certColumn}) · Session: ${mins}m left`;
+        }
+      };
+      updateTag();
+      sessionTimer = setInterval(updateTag, 30000);
+    }
+
+    function applyData(data) {
+      showError('');
+      // Start fresh session for newly selected sheet
+      if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
+      try { localStorage.removeItem(SESSION_KEY); } catch {}
+      state.source = data.source;
+      state.certColumn = data.certColumn;
+      state.rows = data.rows.map(r => ({
+        ...r,
+        dlStatus: r.downloaded ? 'ok' : 'pending',
+        reason: '',
+      }));
+      state.selected = new Set(state.rows.map(r => r.registration));
+      state.logs = [];
+      workspaceCard.classList.remove('hidden');
+      $('clearSheetBtn').classList.remove('hidden');
+      render();
+      log(`Loaded ${state.rows.length} registration number(s) from ${data.source}.`, 'info');
+      saveSession(data.source, data.certColumn);
+      fileInput.value = '';
+    }
+
+    // Restore active session on page load
+    (function restoreSession() {
+      const saved = loadSessionRaw();
+      if (!saved || !Array.isArray(saved.rows) || !saved.rows.length) return;
+      state.source = saved.source;
+      state.certColumn = saved.certColumn;
+      state.rows = saved.rows;
+      state.selected = new Set(Array.isArray(saved.selected) ? saved.selected : saved.rows.map(r => r.registration));
+      state.logs = Array.isArray(saved.logs) ? saved.logs : [];
+      workspaceCard.classList.remove('hidden');
+      $('clearSheetBtn').classList.remove('hidden');
+      if (state.logs.length) logCard.classList.remove('hidden');
+      render();
+      renderLogs();
+      if (saved.expiresAt <= Date.now()) {
+        promptExtendSession();
+      } else {
+        startSessionWatcher(saved.expiresAt);
+      }
+    })();
+
+    function filteredRows() {
+      const q = $('searchInput').value.trim().toLowerCase();
+      if (!q) return state.rows;
+      return state.rows.filter(r =>
+        r.registration.toLowerCase().includes(q) ||
+        r.name.toLowerCase().includes(q) ||
+        r.enterprise.toLowerCase().includes(q) ||
+        r.district.toLowerCase().includes(q)
+      );
+    }
+
+    function badgeLabel(status) {
+      if (status === 'downloading') return 'Downloading...';
+      if (status === 'ok') return 'Downloaded';
+      if (status === 'fail') return 'Failed';
+      return 'Pending';
+    }
+
+    function updateStats() {
+      const total = state.rows.length;
+      const ok = state.rows.filter(r => r.dlStatus === 'ok').length;
+      const fail = state.rows.filter(r => r.dlStatus === 'fail').length;
+      $('statTotal').textContent = total;
+      $('statSelected').textContent = state.selected.size;
+      $('statOk').textContent = ok;
+      $('statFail').textContent = fail;
+      const done = ok + fail;
+      $('progressBar').style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
+      $('downloadBtn').disabled = state.running || state.selected.size === 0;
+    }
+
+    function render() {
+      const rows = filteredRows();
+      const tbody = $('tableBody');
+      tbody.innerHTML = '';
+      rows.forEach((r, i) => {
+        const tr = document.createElement('tr');
+        const checked = state.selected.has(r.registration) ? 'checked' : '';
+        const pdfLink = r.filename
+          ? `<a class="btn" style="padding:3px 8px;font-size:0.78rem;" href="/api/file/${encodeURIComponent(r.filename)}" target="_blank">Open PDF</a>`
+          : (r.reason ? `<span title="${r.reason.replace(/"/g, '&quot;')}" style="color:#991b1b;font-size:0.78rem;">${r.reason}</span>` : '—');
+        tr.innerHTML = `
+          <td><input type="checkbox" data-reg="${r.registration.replace(/"/g, '&quot;')}" ${checked} ${state.running ? 'disabled' : ''} /></td>
+          <td>${i + 1}</td>
+          <td><code>${r.registration}</code></td>
+          <td>${r.name || '—'}</td>
+          <td>${r.enterprise || '—'}</td>
+          <td>${r.district || '—'}</td>
+          <td><span class="badge ${r.dlStatus}">${badgeLabel(r.dlStatus)}</span></td>
+          <td>${pdfLink}</td>
+        `;
+        tr.querySelector('input[type="checkbox"]').addEventListener('change', e => {
+          if (e.target.checked) state.selected.add(r.registration);
+          else state.selected.delete(r.registration);
+          updateStats();
+        });
+        tbody.appendChild(tr);
+      });
+      $('headerCheck').checked = rows.length > 0 && rows.every(r => state.selected.has(r.registration));
+      updateStats();
+    }
+
+    async function uploadFile(file) {
+      if (!file) return;
+      try {
+        showError('');
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, data: btoa(binary) }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to parse Excel file');
+        applyData(data);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function startDownload() {
+      const registrations = Array.from(state.selected);
+      const rowMeta = state.rows
+        .filter(r => state.selected.has(r.registration))
+        .map(r => ({ registration: r.registration, district: r.district, product: r.product }));
+      if (!registrations.length || state.running) return;
+      state.running = true;
+      render();
+      const concurrency = Number($('concurrencyInput').value) || 3;
+      const delayMs = Number($('delayInput').value) || 500;
+      log(`Starting download for ${registrations.length} certificate(s) (concurrency: ${concurrency}, delay: ${delayMs}ms)...`);
+
+      try {
+        const res = await fetch('/api/download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ registrations, rows: rowMeta, concurrency, delayMs }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+          throw new Error(err.error || 'Download failed');
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const evt = JSON.parse(line);
+            if (evt.type === 'progress') {
+              const row = state.rows.find(r => r.registration === evt.registration);
+              if (row) {
+                row.dlStatus = evt.status;
+                if (evt.filename) row.filename = evt.filename;
+                if (evt.reason) row.reason = evt.reason;
+              }
+              if (evt.status === 'ok') {
+                if (evt.skipped) log(`SKIP ${evt.registration} (already downloaded -> ${evt.filename})`, 'info');
+                else log(`OK   ${evt.registration} -> ${evt.filename}`);
+              }
+              if (evt.status === 'fail') log(`FAIL ${evt.registration}: ${evt.reason}`);
+              render();
+            } else if (evt.type === 'error') {
+              log(`ERROR: ${evt.message}`);
+            } else if (evt.type === 'done') {
+              log(`Finished: ${evt.ok} downloaded, ${evt.fail} failed. Saved in ${evt.outputDir}`);
+              if (evt.ok > 0 && $('autoZipCheck').checked) {
+                downloadZip('flat');
+              }
+            }
+          }
+        }
+      } catch (err) {
+        log(`ERROR: ${err.message}`);
+      } finally {
+        state.running = false;
+        render();
+      }
+    }
+
+    // Auth handling
+    let authMode = 'login';
+    const authOverlay = $('authOverlay');
+    const authError = $('authError');
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      $('tabLogin').classList.toggle('active', mode === 'login');
+      $('tabRegister').classList.toggle('active', mode === 'register');
+      $('authSubmitBtn').textContent = mode === 'login' ? 'Login' : 'Create Account';
+      authError.classList.add('hidden');
+    }
+
+    function showLoggedIn(user) {
+      authOverlay.classList.add('hidden');
+      $('userBar').classList.remove('hidden');
+      $('userLabel').textContent = `Signed in as ${user.username}`;
+    }
+
+    function showLoginModal() {
+      authOverlay.classList.remove('hidden');
+      $('userBar').classList.add('hidden');
+    }
+
+    async function checkAuth() {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+          const user = await res.json();
+          showLoggedIn(user);
+        } else {
+          showLoginModal();
+        }
+      } catch {
+        showLoginModal();
+      }
+    }
+
+    $('tabLogin').addEventListener('click', () => setAuthMode('login'));
+    $('tabRegister').addEventListener('click', () => setAuthMode('register'));
+    $('authForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      authError.classList.add('hidden');
+      const username = $('authUsername').value.trim();
+      const password = $('authPassword').value;
+      const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Authentication failed');
+        $('authPassword').value = '';
+        showLoggedIn(data);
+      } catch (err) {
+        authError.textContent = err.message;
+        authError.classList.remove('hidden');
+      }
+    });
+    $('logoutBtn').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      showLoginModal();
+    });
+    checkAuth();
+
+    $('chooseBtn').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+    $('clearSheetBtn').addEventListener('click', e => {
+      e.stopPropagation();
+      clearSession();
+    });
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => uploadFile(e.target.files[0]));
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      uploadFile(e.dataTransfer.files[0]);
+    });
+    $('searchInput').addEventListener('input', render);
+    $('selectAllBtn').addEventListener('click', () => {
+      filteredRows().forEach(r => state.selected.add(r.registration));
+      render();
+    });
+    $('deselectAllBtn').addEventListener('click', () => {
+      state.selected.clear();
+      render();
+    });
+    $('headerCheck').addEventListener('change', e => {
+      filteredRows().forEach(r => e.target.checked ? state.selected.add(r.registration) : state.selected.delete(r.registration));
+      render();
+    });
+    async function downloadZip(mode) {
+      const label = mode === 'sorted' ? 'odop_certificates_sorted.zip' : 'odop_certificates_all.zip';
+      log(`Preparing ${label}...`, 'info');
+      try {
+        const res = await fetch(`/api/zip?mode=${mode}`);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+          throw new Error(err.error || `Failed to create ${label}`);
+        }
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = label;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(a.href);
+        log(`OK   Downloaded ${label} (${Math.round(blob.size / 1024)} KB)`, 'ok');
+      } catch (err) {
+        log(`ZIP ERROR: ${err.message}`, 'error');
+      }
+    }
+
+    $('zipFlatBtn').addEventListener('click', () => downloadZip('flat'));
+    $('downloadBtn').addEventListener('click', startDownload);
+    document.querySelectorAll('[data-log-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.logFilter = btn.dataset.logFilter;
+        document.querySelectorAll('[data-log-filter]').forEach(b => b.classList.toggle('active', b === btn));
+        renderLogs();
+      });
+    });
+    $('logSearchInput').addEventListener('input', renderLogs);
+    $('clearLogsBtn').addEventListener('click', () => {
+      state.logs = [];
+      renderLogs();
+    });
+    $('copyLogsBtn').addEventListener('click', async () => {
+      const text = state.logs.map(e => `[${e.time}] ${e.level.toUpperCase()} ${e.message}`).join('\n');
+      await navigator.clipboard.writeText(text).catch(() => {});
+      log('Copied all logs to clipboard.', 'info');
+    });
+    $('exportLogsBtn').addEventListener('click', () => {
+      const text = state.logs.map(e => `[${e.time}] ${e.level.toUpperCase()} ${e.message}`).join('\n');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `odop_logs_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  </script>
+</body>
+</html>
